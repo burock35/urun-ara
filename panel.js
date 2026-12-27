@@ -81,6 +81,7 @@
       if (e.key === 'ArrowDown') { e.preventDefault(); sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
       else if (e.key === 'Enter') { e.preventDefault(); ekle(); } else if (e.key === 'Escape') { $('q').value = ''; ara(); }
     };
+    $('mik').onfocus = function () { this.select(); };
     $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle(); } };
     window.addEventListener('focus', function () { if (!mesgul) yukle().catch(function () {}); });
     $('q').focus();
