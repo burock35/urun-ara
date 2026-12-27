@@ -30,17 +30,18 @@
     durum(sonuc.length + ' ürün' + (r.gizli ? ', ' + r.gizli + ' stoksuz gizli' : '') + (sonuc.length > EN ? ' (ilk ' + EN + ')' : '') + (r.not ? ' · ' + r.not : '') + ' · ' + ms + ' ms');
   }
   async function yukle() {
-    await Excel.run(async function (c) {
+    var yeni = await Excel.run(async function (c) {
       var w = c.workbook.worksheets.getItemOrNullObject('Ayarlar'), b;
       await c.sync();
       if (w.isNullObject) throw new Error('Bu dosya NİLSİS teklif dosyası değil.');
       b = w.getRange('AG97:AG98'); b.load('values'); await c.sync();
       var d = String(b.values[0][0]), n = Number(b.values[1][0]) || 0;
       if (!n) throw new Error('Ürün listesi boş. Ürün Seçici sayfasını bir kez açın.');
-      if (d === damga && liste.length) return;
+      if (d === damga && liste.length) return false;
       var v = w.getRange('AF131:AJ' + (130 + n)); v.load('values'); await c.sync();
-      liste = NilsisAra.kur(v.values); damga = d;
+      liste = NilsisAra.kur(v.values); damga = d; return true;
     });
+    if (!yeni) return;   // liste değişmediyse ekrana dokunma: tıklanan düğme altından kaymasın
     var t = $('ted'), eski = t.value, adlar = Array.from(new Set(liste.map(function (u) { return u.ted; }).filter(Boolean))).sort();
     t.replaceChildren(new Option('Tüm tedarikçiler', '')); adlar.forEach(function (a) { t.add(new Option(a, a)); }); t.value = eski;
     ara();
@@ -68,13 +69,24 @@
     mesgul = false; $('q').focus(); $('q').select();
   }
 
+  async function deney() {
+    var o = [], bekle = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    await Excel.run(async function (c) {
+      var w = c.workbook.worksheets.getItem('Ürün Seçici'), r = w.getRange('AA2:AB3');
+      async function oku(ad) { r.load('values'); await c.sync(); o.push(ad + ': ' + JSON.stringify(r.values)); }
+      await oku('once'); w.getRange('AA2').values = [['D' + Date.now()]]; await c.sync(); await oku('hemen'); await bekle(700); await oku('0.7sn'); await bekle(3000); await oku('3.7sn');
+    }).catch(function (e) { o.push('HATA ' + e.message); });
+    durum(o.join(' || '));
+  }
+
   Office.onReady(function (i) {
+    window.deney = deney;
     if (!i || i.host !== Office.HostType.Excel) { $('kapali').style.display = 'block'; return; }
     $('ust').hidden = false;
     $('q').oninput = ara; $('stok').onchange = ara; $('ted').onchange = ara;
     $('q').onkeydown = function (e) {
       if (e.key === 'ArrowDown') { e.preventDefault(); sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); ekle(); } else if (e.key === 'Escape') { $('q').value = ''; ara(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if ($('q').value === '#deney') deney(); else ekle(); } else if (e.key === 'Escape') { $('q').value = ''; ara(); }
     };
     $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle(); } };
     window.addEventListener('focus', function () { if (!mesgul) yukle().catch(function () {}); });

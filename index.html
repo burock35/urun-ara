@@ -29,6 +29,7 @@ select,#mik { background:#fff; color:#0b1a23; border:1px solid var(--cizgi); bor
 .alt { color:var(--soluk); font-size:12px; }
 button { background:#1e6b4b; color:#fff; border:0; border-radius:4px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer; justify-self:end; }
 button:disabled { opacity:.5; }
+#liste:empty { flex:0; }
 #kapali { display:none; margin:auto; padding:30px; text-align:center; font-size:15px; color:var(--soluk); }
 </style>
 </head>
@@ -44,7 +45,9 @@ button:disabled { opacity:.5; }
 </header>
 <ul id="liste"></ul>
 <div id="kapali">Bu sayfa yalnız Excel'de çalışır.</div>
-<script src="ara.js"></script>
-<script src="panel.js"></script>
+<script>
+// her açılışta en güncel dosyalar yüklensin
+['ara.js', 'panel.js'].forEach(function (d) { var s = document.createElement('script'); s.async = false; s.src = d + '?t=' + Date.now(); document.body.appendChild(s); });
+</script>
 </body>
 </html>
