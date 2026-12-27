@@ -67,7 +67,7 @@
         }
         k.values = [['']]; await c.sync(); return '';
       });
-      if (son) { var iyi = son.charCodeAt(0) === 10003; durum(son, iyi ? 'iyi' : 'kotu'); if (iyi) $('mik').value = '1'; }
+      if (son) { var iyi = son.charCodeAt(0) === 10003; durum(iyi ? '✓ Eklendi (' + String(m).replace('.', ',') + '): ' + u.ad : son, iyi ? 'iyi' : 'kotu'); $('durum').title = son; if (iyi) $('mik').value = '1'; }
       else durum('Eklenmedi: dosyanın makroları açık değil ya da Excel meşgul.', 'kotu');
     } catch (e) { durum('Eklenemedi: ' + e.message, 'kotu'); }
     mesgul = false; $('q').focus(); $('q').select();

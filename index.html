@@ -18,7 +18,8 @@ header { background:var(--bar); border-bottom:2px solid var(--bakir); padding:10
 .secim label { display:flex; gap:5px; align-items:center; }
 select,#mik { background:#fff; color:#0b1a23; border:1px solid var(--cizgi); border-radius:4px; padding:4px 6px; font-size:13px; }
 #mik { width:58px; text-align:right; }
-#durum { margin-top:7px; color:var(--soluk); min-height:18px; }
+/* sabit yükseklik: yazı uzayınca liste kayıp tıklanan düğme yerinden oynamasın */
+#durum { margin-top:7px; color:var(--soluk); height:36px; line-height:18px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
 #durum.iyi { color:var(--yesil); } #durum.kotu { color:#ff9c7a; }
 #liste { flex:1; overflow-y:auto; margin:0; padding:0; list-style:none; }
 #liste li { display:grid; grid-template-columns:1fr auto; gap:2px 10px; padding:8px 10px; border-bottom:1px solid var(--cizgi); cursor:pointer; }
