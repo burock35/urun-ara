@@ -46,47 +46,39 @@
     t.replaceChildren(new Option('Tüm tedarikçiler', '')); adlar.forEach(function (a) { t.add(new Option(a, a)); }); t.value = eski;
     ara();
   }
-  // Ürün, Ürün Seçici'nin arama kutusuna yazılır; ekleme işini dosyanın kendi makrosu yapar
+  // İstek Ürün Seçici!AA2'ye yazılır; ekleme işini dosyanın kendi makrosu yapar ve AB2'ye cevap yazar
   async function ekle() {
     var u = sonuc[sira]; if (!u || mesgul) return;
     var m = Number(String($('mik').value).replace(',', '.')); if (!(m > 0)) { durum('Miktar 0’dan büyük olmalı.', 'kotu'); $('mik').focus(); return; }
     mesgul = true; durum('Ekleniyor…');
     try {
-      var son = await Excel.run(async function (c) {
-        var w = c.workbook.worksheets.getItem('Ürün Seçici'), k = w.getRange('C6'), b = w.getRange('B7');
-        w.getRange('K6').values = [[m]]; b.load('values'); await c.sync();
-        k.values = [[u.satir]]; await c.sync();
-        for (var i = 0; i < 20; i++) {
-          await new Promise(function (r) { setTimeout(r, 150); });
-          k.load('values'); b.load('values'); await c.sync();
-          if (k.values[0][0] === '') return String(b.values[0][0]);
+      var no = String(Date.now() % 1e9), son = await Excel.run(async function (c) {
+        var w = c.workbook.worksheets.getItem('Ürün Seçici'), k = w.getRange('AA2'), f = w.getRange('AA3'), b = w.getRange('AB2');
+        f.load('formulas'); await c.sync();
+        if (String(f.formulas[0][0]).charAt(0) !== '=') return 'Panelden eklemek için dosyanın yeni sürümü (v5.7.8 ya da sonrası) gerekli.';
+        var d = new Date(), sn = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+        k.values = [['E|' + no + '|' + sn + '|' + m + '|' + u.satir]]; await c.sync();
+        for (var i = 0; i < 80; i++) {
+          b.load('values'); await c.sync();
+          var s = String(b.values[0][0]);
+          if (s.indexOf(no + '|') === 0) return s.slice(no.length + 1);
+          await new Promise(function (r) { setTimeout(r, 100); });
         }
-        return '';
+        k.values = [['']]; await c.sync(); return '';
       });
-      if (son) { durum(son, son.charCodeAt(0) === 10003 ? 'iyi' : 'kotu'); $('mik').value = '1'; }
+      if (son) { var iyi = son.charCodeAt(0) === 10003; durum(son, iyi ? 'iyi' : 'kotu'); if (iyi) $('mik').value = '1'; }
       else durum('Eklenmedi: dosyanın makroları açık değil ya da Excel meşgul.', 'kotu');
     } catch (e) { durum('Eklenemedi: ' + e.message, 'kotu'); }
     mesgul = false; $('q').focus(); $('q').select();
   }
 
-  async function deney() {
-    var o = [], bekle = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
-    await Excel.run(async function (c) {
-      var w = c.workbook.worksheets.getItem('Ürün Seçici'), r = w.getRange('AA2:AB3');
-      async function oku(ad) { r.load('values'); await c.sync(); o.push(ad + ': ' + JSON.stringify(r.values)); }
-      await oku('once'); w.getRange('AA2').values = [['D' + Date.now()]]; await c.sync(); await oku('hemen'); await bekle(700); await oku('0.7sn'); await bekle(3000); await oku('3.7sn');
-    }).catch(function (e) { o.push('HATA ' + e.message); });
-    durum(o.join(' || '));
-  }
-
   Office.onReady(function (i) {
-    window.deney = deney;
     if (!i || i.host !== Office.HostType.Excel) { $('kapali').style.display = 'block'; return; }
     $('ust').hidden = false;
     $('q').oninput = ara; $('stok').onchange = ara; $('ted').onchange = ara;
     $('q').onkeydown = function (e) {
       if (e.key === 'ArrowDown') { e.preventDefault(); sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); if ($('q').value === '#deney') deney(); else ekle(); } else if (e.key === 'Escape') { $('q').value = ''; ara(); }
+      else if (e.key === 'Enter') { e.preventDefault(); ekle(); } else if (e.key === 'Escape') { $('q').value = ''; ara(); }
     };
     $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle(); } };
     window.addEventListener('focus', function () { if (!mesgul) yukle().catch(function () {}); });
