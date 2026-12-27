@@ -58,11 +58,12 @@
         if (String(f.formulas[0][0]).charAt(0) !== '=') return 'Panelden eklemek için dosyanın yeni sürümü (v5.7.8 ya da sonrası) gerekli.';
         var d = new Date(), sn = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
         k.values = [['E|' + no + '|' + sn + '|' + m + '|' + u.satir]]; await c.sync();
-        for (var i = 0; i < 80; i++) {
+        for (var i = 0; i < 12; i++) {
+          // sık sorulursa Excel dosyanın makrosunu uyandırmaya fırsat bulamıyor
+          await new Promise(function (r) { setTimeout(r, i ? 700 : 500); });
           b.load('values'); await c.sync();
           var s = String(b.values[0][0]);
           if (s.indexOf(no + '|') === 0) return s.slice(no.length + 1);
-          await new Promise(function (r) { setTimeout(r, 100); });
         }
         k.values = [['']]; await c.sync(); return '';
       });
