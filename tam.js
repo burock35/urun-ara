@@ -35,10 +35,11 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     if (li[sira]) li[sira].className = '';
     sira = Math.max(0, Math.min(i, li.length - 1)); li[sira].className = 'sec'; li[sira].scrollIntoView({ block: 'nearest' }); goster();
   }
+  var eksik = '';   // aranan kelimelerden biri hiçbir üründe yoksa Enter eklemez (yanlış ürün girmesin)
   function ara() {
     var t = performance.now(), l = $('marka').value ? liste.filter(function (u) { return u.marka === $('marka').value; }) : liste;
     var r = NilsisAra.bul(l, $('q').value, { stok: $('stok').value, ted: $('ted').value });
-    sonuc = r.liste; sira = 0; ciz();
+    sonuc = r.liste; sira = 0; eksik = / yok(,|$)/.test(r.not || '') ? r.not : ''; ciz();
     durum(sonuc.length + ' ürün' + (r.gizli ? ', ' + r.gizli + ' stoksuz gizli' : '') + (sonuc.length > EN ? ' (ilk ' + EN + ')' : '') + (r.not ? ' · ' + r.not : '') + ' · ' + Math.max(1, Math.round(performance.now() - t)) + ' ms');
   }
 
@@ -214,8 +215,8 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     ['stok', 'ted', 'marka'].forEach(function (k) { $(k).onchange = ara; }); $('q').oninput = ara;
     $('q').onkeydown = function (e) {
       if (e.key === 'Escape') e.stopPropagation();
-      if (e.key === 'ArrowDown') { e.preventDefault(); sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (/^olcum \d$/.test($('q').value)) { olc(Number($('q').value.slice(6))); return; } ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
+      if (e.key === 'ArrowDown') { e.preventDefault(); eksik = ''; sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (/^olcum \d$/.test($('q').value)) { olc(Number($('q').value.slice(6))); return; } if ($('q').value === 'yenile') { location.reload(); return; } if (eksik) { durum(eksik + '. Eklemek için ürüne tıklayıp Teklife Ekle’ye bas.', 'kotu'); return; } ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
     };
     secili($('mik')); $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } };
     // boş yere tıklamak yazı kutusundan çıkarmaz (çıkarsa tuşlar Excel sayfasına gider)
