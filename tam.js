@@ -120,6 +120,7 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     $('q').focus(); $('q').select(); if (u.foto && !fotolar[u.no]) goster();
   }
   async function kalemIs(tur, k, m) {
+    sonCizim = '';
     durum(tur === 'S' ? 'Siliniyor…' : 'Miktar değişiyor…'); if (!await hazirOl()) return;
     var c = await iste(tur, k.satir + (tur === 'M' ? ':' + m : ''), k.ad);
     durum(c ? c.mesaj : 'Excel meşgul.', c && c.iyi ? 'iyi' : 'kotu'); await teklif().catch(function () {});
@@ -136,7 +137,12 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
       kalemCiz(l, t.text.map(function (r) { return tl(r[0]).trim(); }).filter(Boolean).join('  +  '));
     });
   }
+  // Yazılan kutu ekrandan silinirse tuşlar Excel sayfasına düşüyor: aynıysa yeniden çizilmez, kutudayken çizim kutudan çıkınca yapılır
+  var sonCizim = '', bekleyenCizim = null;
   function kalemCiz(l, top) {
+    var iz = JSON.stringify([l, top]); if (iz === sonCizim) { bekleyenCizim = null; return; }
+    if ($('kalem').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') { bekleyenCizim = [l, top]; return; }
+    sonCizim = iz; bekleyenCizim = null;
     $('tBas').textContent = 'TEKLİFTEKİLER (' + l.length + ')'; $('tTop').textContent = top ? 'Satış, KDV hariç: ' + top : '';
     if (!l.length) { $('kalem').replaceChildren(el('li', 'bos', 'Teklifte ürün yok.')); return; }
     var f = document.createDocumentFragment();
@@ -144,10 +150,10 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
       var li = el('li'), a = el('div', 'kad', (k.no ? k.no + '. ' : '') + k.ad); a.title = k.ad; li.appendChild(a);
       var i = el('input', 'kutu'); i.value = String(k.mik).replace('.', ','); i.inputMode = 'decimal'; i.setAttribute('aria-label', 'Miktar');
       secili(i);
-      i.onkeydown = function (e) { if (e.key === 'Enter') i.blur(); else if (e.key === 'Escape') { i.value = String(k.mik).replace('.', ','); i.blur(); } };
-      i.onblur = function () { var m = sayi(i.value); if (String(i.value).trim() === '' || !isFinite(m) || m < 0) { i.value = String(k.mik).replace('.', ','); return; } if (m === Number(k.mik)) return; if (m === 0) kalemIs('S', k); else kalemIs('M', k, m); };
+      i.onkeydown = function (e) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') i.value = String(k.mik).replace('.', ','); $('q').focus(); } };
+      i.onblur = function () { var m = sayi(i.value); if (String(i.value).trim() === '' || !isFinite(m) || m < 0) { i.value = String(k.mik).replace('.', ','); return; } if (m === Number(k.mik)) { setTimeout(function () { if (bekleyenCizim) kalemCiz(bekleyenCizim[0], bekleyenCizim[1]); }, 0); return; } if (m === 0) kalemIs('S', k); else kalemIs('M', k, m); };
       li.appendChild(i); li.appendChild(el('div', 'tutar', k.tutar));
-      var x = el('button', '', '×'); x.title = 'Tekliften sil'; x.setAttribute('aria-label', 'Tekliften sil'); x.onclick = function () { kalemIs('S', k); }; li.appendChild(x);
+      var x = el('button', '', '×'); x.title = 'Tekliften sil'; x.setAttribute('aria-label', 'Tekliften sil'); x.onclick = function () { $('q').focus(); kalemIs('S', k); }; li.appendChild(x);
       f.appendChild(li);
     });
     $('kalem').replaceChildren(f);
@@ -182,6 +188,8 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
       else if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
     };
     secili($('mik')); $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } };
+    // boş yere tıklamak yazı kutusundan çıkarmaz (çıkarsa tuşlar Excel sayfasına gider)
+    document.addEventListener('mousedown', function (e) { if (!e.target.closest('input,select,option')) e.preventDefault(); });
     $('ekle').onclick = function () { ekle('E'); }; $('bol').onclick = function () { ekle('B'); };
     var tazeleniyor = false, yine = false, tazele = function () {
       if (mesgul || tazeleniyor) { yine = tazeleniyor; return; }
