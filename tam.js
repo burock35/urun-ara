@@ -220,36 +220,6 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     doldur('ted', 'Tüm tedarikçiler', tek('ted')); doldur('marka', 'Tüm markalar', tek('marka')); ara();
   }
 
-  /* OLCUM-BAS */
-  async function olc(k) {
-    var W = function (c) { return c.workbook.worksheets; }, no = String(Date.now() % 1e9), t0 = Date.now(), out = [];
-    mesgul = true;
-    var bak = async function (sn) { var t = Date.now(); while (Date.now() - t < sn * 1000) { await bekle(500); var r = await sureli(2500, async function (c) { var v = W(c).getItem(SAYFA).getRange('AA2:AB3'); v.load('values'); await c.sync(); return v.values; }).catch(function (e) { return [[e.message, ''], ['', '']]; }); out.r = r; if (String(r[0][1]).indexOf(no) === 0) return true; } return false; };
-    var d = new Date();
-    try {
-      await sureli(6000, async function (c) { W(c).getItem(SAYFA).getRange('AA2').values = [[['F', no, d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), 1849, ''].join('|')]]; await c.sync(); });
-      if (await bak(3)) { durum('OLCUM ' + k + ': kendiliginden uyandi ' + (Date.now() - t0), 'iyi'); return; }
-      var t1 = Date.now();
-      await sureli(6000, async function (c) {
-        if (k === 1) W(c).getItem('Panel').getRange('B2').select();
-        if (k === 2) { W(c).getItem('Ayarlar').activate(); await c.sync(); W(c).getItem('Panel').activate(); }
-        if (k === 3) c.workbook.application.calculate('Full');
-        if (k === 4) { var x = W(c).getItem(SAYFA).getRange('AA2'); x.load('values'); await c.sync(); x.values = x.values; }
-        if (k === 5) { var y = W(c).add('zz_olcum'); await c.sync(); y.delete(); }
-        if (k === 7) { W(c).getItem('Ayarlar').activate(); W(c).getItem('Panel').activate(); }
-        if (k === 8) { c.workbook.names.add('zz_uyan', W(c).getItem(SAYFA).getRange('AA2')); await c.sync(); c.workbook.names.getItem('zz_uyan').delete(); }
-        if (k === 9) { var f = W(c).getItem(SAYFA).getRange('AA3'); f.formulas = [['=PanelKapi(AA2)']]; }
-        if (k === 10) W(c).getItem(SAYFA).calculate(true);
-        if (k === 11) { c.workbook.application.calculationMode = 'Manual'; await c.sync(); c.workbook.application.calculationMode = 'Automatic'; }
-        if (k === 12) { var h = W(c).getItem('Panel').getRange('AA2'); h.values = [[no]]; }
-        if (k === 13) { W(c).getItem('Panel').getRange('B3').select(); await c.sync(); W(c).getItem('Panel').getRange('A1').select(); }
-        if (k === 6) { W(c).getItem(SAYFA).visibility = 'Visible'; await c.sync(); W(c).getItem(SAYFA).visibility = 'Hidden'; }
-        await c.sync();
-      });
-      durum('OLCUM ' + k + ': ' + (await bak(4) ? 'UYANDI ' + (Date.now() - t1) : 'uyanmadi') + ' | ' + JSON.stringify(out.r), 'iyi');
-    } catch (e) { durum('OLCUM ' + k + ' hata ' + e.message, 'kotu'); } finally { mesgul = false; }
-  }
-  /* OLCUM-SON */
   Office.onReady(function (i) {
     if (!i || i.host !== Office.HostType.Excel) { $('kapali').hidden = false; return; }
     $('ekran').hidden = false;
@@ -257,7 +227,7 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     $('q').onkeydown = function (e) {
       if (e.key === 'Escape') e.stopPropagation();
       if (e.key === 'ArrowDown') { e.preventDefault(); eksik = ''; sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (/^olcum \d+$/.test($('q').value)) { olc(Number($('q').value.slice(6))); return; } if (/^iyi \d+$/.test($('q').value)) { iste('H', $('q').value.slice(4), '').then(function (c) { durum(c.mesaj); }); return; } if ($('q').value === 'yenile') { location.reload(); return; } if (eksik) { durum(eksik + '. Eklemek için ürüne tıklayıp Teklife Ekle’ye bas.', 'kotu'); return; } ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (eksik) { durum(eksik + '. Eklemek için ürüne tıklayıp Teklife Ekle’ye bas.', 'kotu'); return; } ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
     };
     secili($('mik')); $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } };
     // boş yere tıklamak yazı kutusundan çıkarmaz (çıkarsa tuşlar Excel sayfasına gider)
