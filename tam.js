@@ -11,6 +11,8 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
   function sayi(s) { return Number(String(s).trim().replace(',', '.')); }
   // Excel tutarı bazen 1,234.50 biçiminde veriyor: 1.234,50 yapılır
   function tl(t) { t = String(t); return /\.\d{2}(\D|$)/.test(t) ? t.replace(/[.,]/g, function (c) { return c === '.' ? ',' : '.'; }) : t; }
+  // kutuya tıklanınca içi seçili kalır: yazılan sayı eskisinin yanına değil yerine geçer
+  function secili(k) { var y = false; k.addEventListener('focus', function () { y = true; k.select(); }); k.addEventListener('mouseup', function (e) { if (y) { e.preventDefault(); k.select(); } y = false; }); k.addEventListener('keydown', function () { y = false; }); window.addEventListener('focus', function () { if (document.activeElement === k) y = true; }); }
   function bekle(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
   /* ---------- arama ---------- */
@@ -81,7 +83,7 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
   async function iste(tur, a, b) {
     if (mesgul) return null;
     mesgul = true;
-    var no = String(Date.now() % 1e9), t0 = Date.now(), d = new Date(), asili = 0;
+    var no = String(Date.now() % 1e9), t0 = Date.now(), d = new Date(), asili = 0, durtme = 0;
     try {
       await sureli(6000, async function (c) {
         c.workbook.worksheets.getItem(SAYFA).getRange('AA2').values = [[[tur, no, d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), a, b].join('|')]]; await c.sync();
@@ -92,8 +94,12 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
         var r = await sureli(2500, async function (c) {
           var w = c.workbook.worksheets.getItem(SAYFA), v = w.getRange('AB2:AD5'); v.load('values'); await c.sync(); return v.values;
         }).catch(function (e) { if (e.message !== 'SURE') throw e; asili++; return null; });
-        if (!r) continue;
-        var s = String(r[0][0]); if (s.indexOf(no + '|') !== 0) continue;
+        if (!r || String(r[0][0]).indexOf(no + '|') !== 0) {
+          // makro uyanmadıysa (4 sn, sonra 8 sn) Panel'de başka hücre seçilir: Excel'in seçim olayı makroyu uyandırır
+          if (durtme < 2 && Date.now() - t0 > 4000 * (durtme + 1)) { durtme++; await sureli(2500, async function (c) { c.workbook.worksheets.getItem('Panel').getRange('B' + (1 + durtme)).select(); await c.sync(); }).catch(function () {}); }
+          continue;
+        }
+        var s = String(r[0][0]);
         s = s.slice(no.length + 1); if (window.console) console.log(tur, Date.now() - t0, 'ms', asili);
         if (tur !== 'F') return { mesaj: s, iyi: s.charCodeAt(0) === 10003 };
         return { veri: r.slice(0, Number(s) || 0).map(function (x) { return x[2]; }).join('') };
@@ -137,7 +143,7 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     l.forEach(function (k) {
       var li = el('li'), a = el('div', 'kad', (k.no ? k.no + '. ' : '') + k.ad); a.title = k.ad; li.appendChild(a);
       var i = el('input', 'kutu'); i.value = String(k.mik).replace('.', ','); i.inputMode = 'decimal'; i.setAttribute('aria-label', 'Miktar');
-      i.onfocus = function () { i.select(); };
+      secili(i);
       i.onkeydown = function (e) { if (e.key === 'Enter') i.blur(); else if (e.key === 'Escape') { i.value = String(k.mik).replace('.', ','); i.blur(); } };
       i.onblur = function () { var m = sayi(i.value); if (String(i.value).trim() === '' || !isFinite(m) || m < 0) { i.value = String(k.mik).replace('.', ','); return; } if (m === Number(k.mik)) return; if (m === 0) kalemIs('S', k); else kalemIs('M', k, m); };
       li.appendChild(i); li.appendChild(el('div', 'tutar', k.tutar));
@@ -175,15 +181,12 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
       if (e.key === 'ArrowDown') { e.preventDefault(); sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
       else if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
     };
-    $('mik').onfocus = function () { this.select(); }; $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } };
+    secili($('mik')); $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } };
     $('ekle').onclick = function () { ekle('E'); }; $('bol').onclick = function () { ekle('B'); };
     var tazeleniyor = false, yine = false, tazele = function () {
       if (mesgul || tazeleniyor) { yine = tazeleniyor; return; }
       tazeleniyor = true; yukle().then(teklif).then(function () { tazeleniyor = false; if (yine) { yine = false; teklif().catch(function () {}); } }, function (e) { tazeleniyor = false; yine = false; durum(e.message === 'SURE' ? 'Excel meşgul, liste bekleniyor…' : e.message, 'kotu'); if (e.message === 'SURE') setTimeout(tazele, 1500); }); };
-    // sayfaya dönüp kutuya tıklayınca eski arama seçilir, yazılan onun üstüne geçer
-    var gelis = 0; window.addEventListener('focus', function () { gelis = Date.now(); });
-    $('q').addEventListener('mouseup', function () { if (Date.now() - gelis < 600 || this.dataset.sec !== '1') { this.select(); this.dataset.sec = '1'; } });
-    $('q').addEventListener('input', function () { this.dataset.sec = '1'; }); $('q').addEventListener('blur', function () { this.dataset.sec = ''; });
+    secili($('q'));   // aramada da öyle: dönüp tıklayınca eski arama seçilir
     window.addEventListener('focus', tazele); tazele(); $('q').focus();
     sureli(4000, async function (c) { c.workbook.worksheets.onActivated.add(async function () { tazele(); }); await c.sync(); }).catch(function () {});
   });
