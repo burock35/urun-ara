@@ -56,6 +56,10 @@
     if (b) return satir.indexOf(' ' + k) >= 0 || satir.indexOf('-' + k) >= 0 || satir.indexOf('/' + k) >= 0 || satir.indexOf('x' + k) >= 0;
     return satir.indexOf((k.length < 3 ? ' ' : '') + k) >= 0;
   }
+  function basta(satir, k) {   // aranan sayı başka bir sayının ortasında geçiyorsa (33054 içinde 305) ürün sona gider
+    for (var i = satir.indexOf(k); i >= 0; i = satir.indexOf(k, i + 1)) if (!/[\do]/.test(satir[i - 1] || ' ')) return true;
+    return false;
+  }
   function stokVar(ted, st) {
     st = (st || '').trim(); if (!st) return false;
     if (!/ergen/i.test(ted) && st.indexOf('/') >= 0 && st.indexOf(':') >= 0)
@@ -122,7 +126,7 @@
         if (!t && !kh) continue;
       }
       if (sec.stok && !(sec.stok === 'izmir' ? u.izmir : u.stokVar)) { gizli++; continue; }
-      if (kel.length && !b && /\sdestek|uyumlu|\sicin\s/.test(u.ara)) arka.push(u); else if (b) bas.push(u); else if (kh) ust.push(u); else orta.push(u);
+      if (kel.length && !b && (/\sdestek|uyumlu|\sicin\s/.test(u.ara) || (t && kel.some(function (x) { return sayiMi(x) && !basta(u.ara, x); })))) arka.push(u); else if (b) bas.push(u); else if (kh) ust.push(u); else orta.push(u);
     }
     return { liste: bas.concat(ust, orta, arka), gizli: gizli };
   }
