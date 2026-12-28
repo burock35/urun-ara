@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  var EN = 80, liste = [], sonuc = [], sira = 0, damga = '', mesgul = false, fotolar = {}, fotoZ = 0, SAYFA = 'Ürün Seçici';   // istekler bu sayfanın gizli hücrelerinden geçer
+  var EN = 80, liste = [], sonuc = [], sira = 0, damga = '', mesgul = false, fotolar = {}, fotoZ = 0, sirada = 0, SAYFA = 'Ürün Seçici';   // istekler bu sayfanın gizli hücrelerinden geçer
   var $ = function (i) { return document.getElementById(i); };
   function durum(m, tur) { $('durum').textContent = m; $('durum').className = tur || ''; $('durum').title = m; }
   function el(t, c, m) { var e = document.createElement(t); if (c) e.className = c; if (m != null) e.textContent = m; return e; }
@@ -52,54 +52,66 @@
   function resim(b) { var i = new Image(); i.alt = ''; i.src = 'data:image/jpeg;base64,' + b; $('foto').replaceChildren(i); }
   async function fotoAl(u) {
     if (mesgul) { fotoZ = setTimeout(function () { if (sonuc[sira] === u) fotoAl(u); }, 400); return; }
-    var c = await iste('F', u.no, '', true).catch(function () { return null; });
+    var c = await iste('F', u.no, '').catch(function () { return null; });
     var tamam = c && c.veri;
     if (tamam) fotolar[u.no] = c.veri;
     if (sonuc[sira] !== u) return;
+    if (c && c.birak) { fotoZ = setTimeout(function () { if (sonuc[sira] === u) fotoAl(u); }, 900); return; }
     if (tamam) resim(c.veri); else $('foto').textContent = 'Fotoğraf alınamadı';
   }
 
   /* ---------- dosyanın makrosuna istek: AA2'ye yazılır, cevap AB2'ye gelir ---------- */
-  async function iste(tur, a, b, sessiz) {
+  // Excel bazen bir okumaya hiç cevap vermiyor: her adım ayrı ve süreli, cevapsız kalan okuma bırakılıp yenisi yapılır
+  function sureli(ms, is) {
+    return new Promise(function (tamam, olmadi) {
+      var z = setTimeout(function () { olmadi(new Error('SURE')); }, ms);
+      Excel.run(is).then(function (v) { clearTimeout(z); tamam(v); }, function (e) { clearTimeout(z); olmadi(e); });
+    });
+  }
+  async function iste(tur, a, b) {
     if (mesgul) return null;
     mesgul = true;
+    var no = String(Date.now() % 1e9), t0 = Date.now(), d = new Date(), asili = 0;
     try {
-      return await Excel.run(async function (c) {
-        var w = c.workbook.worksheets.getItem(SAYFA), k = w.getRange('AA2'), cv = w.getRange('AB2'), no = String(Date.now() % 1e9), d = new Date();
-        k.values = [[[tur, no, d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), a, b].join('|')]]; await c.sync();
-        for (var i = 0; i < 14; i++) {
-          await bekle(i ? 600 : 450);   // sık sorulursa Excel makroyu uyandırmaya fırsat bulamıyor
-          cv.load('values'); await c.sync();
-          var s = String(cv.values[0][0]); if (s.indexOf(no + '|') !== 0) continue;
-          s = s.slice(no.length + 1);
-          if (tur !== 'F') return { mesaj: s, iyi: s.charCodeAt(0) === 10003 };
-          var n = Number(s) || 0; if (!n) return { veri: '' };
-          var v = w.getRange('AD2:AD' + (1 + n)); v.load('values'); await c.sync();
-          return { veri: v.values.map(function (r) { return r[0]; }).join('') };
-        }
-        k.values = [['']]; await c.sync(); return { mesaj: 'Olmadı: dosyanın makroları açık değil ya da Excel meşgul.', iyi: false };
-      });
+      await sureli(6000, async function (c) {
+        c.workbook.worksheets.getItem(SAYFA).getRange('AA2').values = [[[tur, no, d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), a, b].join('|')]]; await c.sync();
+      }).catch(function (e) { if (e.message !== 'SURE') throw e; asili++; });
+      for (var i = 0; Date.now() - t0 < 14000; i++) {
+        if (tur === 'F' && sirada) return { veri: '', birak: true };   // ekleme fotoğrafı beklemez
+        await bekle(i ? 600 : 450);   // sık sorulursa Excel makroyu uyandırmaya fırsat bulamıyor
+        var r = await sureli(2500, async function (c) {
+          var w = c.workbook.worksheets.getItem(SAYFA), v = w.getRange('AB2:AD5'); v.load('values'); await c.sync(); return v.values;
+        }).catch(function (e) { if (e.message !== 'SURE') throw e; asili++; return null; });
+        if (!r) continue;
+        var s = String(r[0][0]); if (s.indexOf(no + '|') !== 0) continue;
+        s = s.slice(no.length + 1); if (window.console) console.log(tur, Date.now() - t0, 'ms', asili);
+        if (tur !== 'F') return { mesaj: s, iyi: s.charCodeAt(0) === 10003 };
+        return { veri: r.slice(0, Number(s) || 0).map(function (x) { return x[2]; }).join('') };
+      }
+      await sureli(2500, async function (c) { c.workbook.worksheets.getItem(SAYFA).getRange('AA2').values = [['']]; await c.sync(); }).catch(function () {});
+      return { mesaj: asili ? 'Olmadı: Excel cevap vermedi. Yeniden deneyin.' : 'Olmadı: dosyanın makroları açık değil ya da Excel meşgul.', iyi: false };
     } catch (e) { return { mesaj: 'Olmadı: ' + e.message, iyi: false }; }
     finally { mesgul = false; }
   }
-  async function hazirOl() { for (var i = 0; mesgul && i < 40; i++) await bekle(150); return !mesgul; }
+  async function hazirOl() { sirada++; for (var i = 0; mesgul && i < 120; i++) await bekle(150); sirada--; if (mesgul) durum('Excel meşgul, yeniden deneyin.', 'kotu'); return !mesgul; }
   async function ekle(tur) {
     var u = sonuc[sira]; if (!u) return;
     var m = sayi($('mik').value); if (!(m > 0)) { durum('Miktar 0’dan büyük olmalı.', 'kotu'); $('mik').focus(); return; }
     clearTimeout(fotoZ); durum('Ekleniyor…'); if (!await hazirOl()) return;
     var c = await iste(tur, m, u.satir);
-    if (c && c.iyi) { durum('✓ Eklendi (' + String(m).replace('.', ',') + '): ' + u.ad, 'iyi'); $('mik').value = '1'; await teklif(); } else durum(c ? c.mesaj : 'Excel meşgul.', 'kotu');
+    if (c && c.iyi) { durum('✓ Eklendi (' + String(m).replace('.', ',') + '): ' + u.ad, 'iyi'); $('mik').value = '1'; } else durum(c ? c.mesaj : 'Excel meşgul.', 'kotu');
+    await teklif().catch(function () {});
     $('q').focus(); $('q').select(); if (u.foto && !fotolar[u.no]) goster();
   }
   async function kalemIs(tur, k, m) {
     durum(tur === 'S' ? 'Siliniyor…' : 'Miktar değişiyor…'); if (!await hazirOl()) return;
     var c = await iste(tur, k.satir + (tur === 'M' ? ':' + m : ''), k.ad);
-    durum(c ? c.mesaj : 'Excel meşgul.', c && c.iyi ? 'iyi' : 'kotu'); await teklif();
+    durum(c ? c.mesaj : 'Excel meşgul.', c && c.iyi ? 'iyi' : 'kotu'); await teklif().catch(function () {});
   }
 
   /* ---------- tekliftekiler ---------- */
   async function teklif() {
-    await Excel.run(async function (c) {
+    await sureli(5000, async function (c) {
       var ad = c.workbook.names, b = ad.getItem('mlBaslik').getRange(), s = ad.getItem('mlSon').getRange();
       b.load('rowIndex'); s.load('rowIndex'); await c.sync();
       var w = b.worksheet, r1 = b.rowIndex + 2, r2 = s.rowIndex, g = w.getRange('B' + r1 + ':O' + r2), t = w.getRange('M19:M22');
@@ -128,7 +140,7 @@
   /* ---------- ürün listesi ---------- */
   function doldur(id, ilk, adlar) { var t = $(id), e = t.value; t.replaceChildren(new Option(ilk, '')); adlar.forEach(function (a) { t.add(new Option(a, a)); }); t.value = e; }
   async function yukle() {
-    var yeni = await Excel.run(async function (c) {
+    var yeni = await sureli(20000, async function (c) {
       var w = c.workbook.worksheets.getItemOrNullObject('Ayarlar');
       await c.sync(); if (w.isNullObject) throw new Error('Bu dosya NİLSİS teklif dosyası değil.');
       var b = w.getRange('AG97:AG98'); b.load('values'); await c.sync();
@@ -152,7 +164,11 @@
     };
     $('mik').onfocus = function () { this.select(); }; $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } };
     $('ekle').onclick = function () { ekle('E'); }; $('bol').onclick = function () { ekle('B'); };
-    var tazele = function () { if (mesgul) return; yukle().then(teklif).catch(function (e) { durum(e.message, 'kotu'); }); };
+    var tazele = function () { if (mesgul) return; yukle().then(teklif).catch(function (e) { durum(e.message === 'SURE' ? 'Excel cevap vermedi, yeniden deniyorum…' : e.message, 'kotu'); if (e.message === 'SURE') setTimeout(tazele, 1500); }); };
+    // sayfaya dönüp kutuya tıklayınca eski arama seçilir, yazılan onun üstüne geçer
+    var gelis = 0; window.addEventListener('focus', function () { gelis = Date.now(); });
+    $('q').addEventListener('mouseup', function () { if (Date.now() - gelis < 600 || this.dataset.sec !== '1') { this.select(); this.dataset.sec = '1'; } });
+    $('q').addEventListener('input', function () { this.dataset.sec = '1'; }); $('q').addEventListener('blur', function () { this.dataset.sec = ''; });
     window.addEventListener('focus', tazele); tazele(); $('q').focus();
     Excel.run(async function (c) { c.workbook.worksheets.onActivated.add(async function () { tazele(); }); await c.sync(); }).catch(function () {});
   });
