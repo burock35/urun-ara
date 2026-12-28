@@ -83,10 +83,36 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     });
   }
   var geciste = false;
+  // Geçici sayfa ekleyip silmek Excel'i uyandıran tek sessiz yol (seçim, hesaplatma, ad ekleme uyandırmıyor; ölçüldü).
+  // Klavye bir an ekrandan çıkabiliyor: bu yüzden yazmadan önce, açılışta ve Panel'e girişte yoklanır
   async function uyandir() {
+    var odak = document.activeElement;
     geciste = true;
-    try { await sureli(4000, async function (c) { var w = c.workbook.worksheets; var y = w.add('zz_uyan'); await c.sync(); y.delete(); await c.sync(); }); }
-    finally { setTimeout(function () { geciste = false; }, 800); if (document.activeElement === document.body) $('q').focus(); }
+    try {
+      await sureli(5000, async function (c) {
+        var w = c.workbook.worksheets, e = w.getItemOrNullObject('zz_uyan'); await c.sync(); if (!e.isNullObject) e.delete();
+        var y = w.add('zz_uyan'); await c.sync(); y.delete(); await c.sync();
+      });
+    } finally { setTimeout(function () { geciste = false; }, 800); window.focus(); if (odak && odak.focus) odak.focus(); }
+  }
+  async function yokla() {
+    if (mesgul) return;
+    mesgul = true;
+    var hucre = function (c) { return c.workbook.worksheets.getItem(SAYFA).getRange('AA2'); };
+    var bosMu = async function (kez) {
+      for (var i = 0; i < kez; i++) {
+        await bekle(450);
+        var v = await sureli(2500, async function (c) { var h = hucre(c); h.load('values'); await c.sync(); return h.values[0][0]; }).catch(function () { return '?'; });
+        if (v === '') return true;
+      }
+      return false;
+    };
+    try {
+      var d = new Date();
+      await sureli(4000, async function (c) { hucre(c).values = [['P|' + (Date.now() % 1e9) + '|' + (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) + '||']]; await c.sync(); });
+      if (!await bosMu(2)) { await uyandir(); if (!await bosMu(3)) await sureli(2500, async function (c) { hucre(c).values = [['']]; await c.sync(); }); }
+    } catch (e) { /* dosya meşgul: ilk istekte yeniden denenir */ }
+    finally { mesgul = false; }
   }
   async function iste(tur, a, b) {
     if (mesgul) return null;
@@ -242,7 +268,7 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
       if (mesgul || tazeleniyor) { yine = tazeleniyor; return; }
       tazeleniyor = true; yukle().then(teklif).then(function () { tazeleniyor = false; if (yine) { yine = false; teklif().catch(function () {}); } }, function (e) { tazeleniyor = false; yine = false; durum(e.message === 'SURE' ? 'Excel meşgul, liste bekleniyor…' : e.message, 'kotu'); if (e.message === 'SURE') setTimeout(tazele, 1500); }); };
     secili($('q'));   // aramada da öyle: dönüp tıklayınca eski arama seçilir
-    window.addEventListener('focus', tazele); tazele(); $('q').focus();
-    sureli(4000, async function (c) { c.workbook.worksheets.onActivated.add(async function () { tazele(); }); await c.sync(); }).catch(function () {});
+    window.addEventListener('focus', tazele); tazele(); $('q').focus(); setTimeout(yokla, 2500);
+    sureli(4000, async function (c) { c.workbook.worksheets.onActivated.add(async function (o) { if (geciste) return; tazele(); var p = await sureli(3000, async function (c) { var w = c.workbook.worksheets.getItem('Panel'); w.load('id'); await c.sync(); return w.id; }).catch(function () { return ''; }); if (o && o.worksheetId === p) yokla(); }); await c.sync(); }).catch(function () {});
   });
 })();
