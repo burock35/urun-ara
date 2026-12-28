@@ -81,6 +81,12 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
       Excel.run(is).then(function (v) { clearTimeout(z); tamam(v); }, function (e) { clearTimeout(z); olmadi(e); });
     });
   }
+  var geciste = false;
+  async function uyandir() {
+    geciste = true;
+    try { await sureli(4000, async function (c) { var w = c.workbook.worksheets; w.getItem('Ayarlar').activate(); w.getItem('Panel').activate(); await c.sync(); }); }
+    finally { setTimeout(function () { geciste = false; }, 800); if (document.activeElement === document.body) $('q').focus(); }
+  }
   async function iste(tur, a, b) {
     if (mesgul) return null;
     mesgul = true;
@@ -93,17 +99,18 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
         if (tur === 'F' && sirada) return { veri: '', birak: true };   // ekleme fotoğrafı beklemez
         await bekle(i ? 600 : 450);   // sık sorulursa Excel makroyu uyandırmaya fırsat bulamıyor
         var r = await sureli(2500, async function (c) {
-          var w = c.workbook.worksheets.getItem(SAYFA), v = w.getRange('AB2:AD5'); v.load('values'); await c.sync(); return v.values;
+          var w = c.workbook.worksheets.getItem(SAYFA), v = w.getRange('AA2:AD5'); v.load('values'); await c.sync(); return v.values;
         }).catch(function (e) { if (e.message !== 'SURE') throw e; asili++; return null; });
-        if (!r || String(r[0][0]).indexOf(no + '|') !== 0) {
-          // makro uyanmadıysa (4 sn, sonra 8 sn) Panel'de başka hücre seçilir: Excel'in seçim olayı makroyu uyandırır
-          if (durtme < 2 && Date.now() - t0 > 4000 * (durtme + 1)) { durtme++; await sureli(2500, async function (c) { c.workbook.worksheets.getItem('Panel').getRange('B' + (1 + durtme)).select(); await c.sync(); }).catch(function () {}); }
+        if (!r || String(r[0][1]).indexOf(no + '|') !== 0) {
+          // istek hâlâ duruyorsa makro uyanmamıştır (ör. Yeni Teklif'ten sonra Excel hesaplama olayını göndermiyor).
+          // Ekrandan yapılan sayfa geçişi her durumda uyandırıyor ve sonraki istekler de kendiliğinden işliyor (ölçüldü)
+          if (r && i > 0 && durtme < 2 && String(r[0][0]).indexOf('|' + no + '|') > 0 && Date.now() - t0 > 1000 + 4000 * durtme) { durtme++; await uyandir().catch(function () {}); }
           continue;
         }
-        var s = String(r[0][0]);
+        var s = String(r[0][1]);
         s = s.slice(no.length + 1); if (window.console) console.log(tur, Date.now() - t0, 'ms', asili);
         if (tur !== 'F') return { mesaj: s, iyi: s.charCodeAt(0) === 10003 };
-        return { veri: r.slice(0, Number(s) || 0).map(function (x) { return x[2]; }).join('') };
+        return { veri: r.slice(0, Number(s) || 0).map(function (x) { return x[3]; }).join('') };
       }
       await sureli(2500, async function (c) { c.workbook.worksheets.getItem(SAYFA).getRange('AA2').values = [['']]; await c.sync(); }).catch(function () {});
       return { mesaj: asili ? 'Olmadı: Excel cevap vermedi. Yeniden deneyin.' : 'Olmadı: dosyanın makroları açık değil ya da Excel meşgul.', iyi: false };
@@ -202,6 +209,7 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
         if (k === 3) c.workbook.application.calculate('Full');
         if (k === 4) { var x = W(c).getItem(SAYFA).getRange('AA2'); x.load('values'); await c.sync(); x.values = x.values; }
         if (k === 5) { var y = W(c).add('zz_olcum'); await c.sync(); y.delete(); }
+        if (k === 7) { W(c).getItem('Ayarlar').activate(); W(c).getItem('Panel').activate(); }
         if (k === 6) { W(c).getItem(SAYFA).visibility = 'Visible'; await c.sync(); W(c).getItem(SAYFA).visibility = 'Hidden'; }
         await c.sync();
       });
@@ -223,6 +231,7 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     document.addEventListener('mousedown', function (e) { if (!e.target.closest('input,select,option')) e.preventDefault(); });
     $('ekle').onclick = function () { ekle('E'); }; $('bol').onclick = function () { ekle('B'); };
     var tazeleniyor = false, yine = false, tazele = function () {
+      if (geciste) return;
       if (mesgul || tazeleniyor) { yine = tazeleniyor; return; }
       tazeleniyor = true; yukle().then(teklif).then(function () { tazeleniyor = false; if (yine) { yine = false; teklif().catch(function () {}); } }, function (e) { tazeleniyor = false; yine = false; durum(e.message === 'SURE' ? 'Excel meşgul, liste bekleniyor…' : e.message, 'kotu'); if (e.message === 'SURE') setTimeout(tazele, 1500); }); };
     secili($('q'));   // aramada da öyle: dönüp tıklayınca eski arama seçilir
