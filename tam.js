@@ -9,8 +9,9 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
   function durum(m, tur) { $('durum').textContent = m; $('durum').className = tur || ''; $('durum').title = m; }
   function el(t, c, m) { var e = document.createElement(t); if (c) e.className = c; if (m != null) e.textContent = m; return e; }
   function sayi(s) { return Number(String(s).trim().replace(',', '.')); }
-  // Excel tutarı bazen 1,234.50 biçiminde veriyor: 1.234,50 yapılır
-  function tl(t) { t = String(t); return /\.\d{2}(\D|$)/.test(t) ? t.replace(/[.,]/g, function (c) { return c === '.' ? ',' : '.'; }) : t; }
+  // Hücre yazısındaki döviz işareti güvenilmez (koşullu biçimi göstermiyor, dolara ₺ yazıyor): sayı ve döviz ayrı okunur
+  var ISARET = { TL: '₺', USD: '$', EUR: '€', GBP: '£' };
+  function para(v, dv) { return typeof v === 'number' && isFinite(v) ? v.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + (ISARET[dv] || dv || '₺') : ''; }
   // kutuya tıklanınca içi seçili kalır: yazılan sayı eskisinin yanına değil yerine geçer
   function secili(k) { var y = false; k.addEventListener('focus', function () { y = true; k.select(); }); k.addEventListener('mouseup', function (e) { if (y) { e.preventDefault(); k.select(); } y = false; }); k.addEventListener('keydown', function () { y = false; }); window.addEventListener('focus', function () { if (document.activeElement === k) y = true; }); }
   function bekle(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -139,10 +140,10 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     await sureli(5000, async function (c) {
       var ad = c.workbook.names, b = ad.getItem('mlBaslik').getRange(), s = ad.getItem('mlSon').getRange();
       b.load('rowIndex'); s.load('rowIndex'); await c.sync();
-      var w = b.worksheet, r1 = b.rowIndex + 2, r2 = s.rowIndex, g = w.getRange('B' + r1 + ':O' + r2), t = w.getRange('M19:M22');
-      g.load('text,values'); t.load('text'); await c.sync();
-      var l = []; g.text.forEach(function (r, i) { if (r[2]) l.push({ satir: r1 + i, no: r[0], ad: String(g.values[i][2]), mik: g.values[i][3], tutar: tl(r[13]) }); });
-      kalemCiz(l, t.text.map(function (r) { return tl(r[0]).trim(); }).filter(Boolean).join('  +  '));
+      var w = b.worksheet, r1 = b.rowIndex + 2, r2 = s.rowIndex, g = w.getRange('B' + r1 + ':T' + r2), t = w.getRange('K19:M22');
+      g.load('text,values'); t.load('values'); await c.sync();
+      var l = []; g.text.forEach(function (r, i) { if (r[2]) l.push({ satir: r1 + i, no: r[0], ad: String(g.values[i][2]), mik: g.values[i][3], tutar: para(g.values[i][13], g.values[i][18]) }); });
+      kalemCiz(l, t.values.map(function (r) { return para(r[2], r[0]); }).filter(Boolean).join('  +  '));
     });
   }
   // Yazılan kutu ekrandan silinirse tuşlar Excel sayfasına düşüyor: aynıysa yeniden çizilmez, kutudayken çizim kutudan çıkınca yapılır
