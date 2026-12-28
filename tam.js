@@ -113,11 +113,11 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
   async function ekle(tur) {
     var u = sonuc[sira]; if (!u) return;
     var m = sayi($('mik').value); if (!(m > 0)) { durum('Miktar 0’dan büyük olmalı.', 'kotu'); $('mik').focus(); return; }
-    clearTimeout(fotoZ); durum('Ekleniyor…'); if (!await hazirOl()) return;
+    clearTimeout(fotoZ); $('q').focus(); $('q').select(); durum('Ekleniyor…'); if (!await hazirOl()) return;
     var c = await iste(tur, m, u.satir);
     if (c && c.iyi) { durum('✓ Eklendi (' + String(m).replace('.', ',') + '): ' + u.ad, 'iyi'); $('mik').value = '1'; } else durum(c ? c.mesaj : 'Excel meşgul.', 'kotu');
     await teklif().catch(function () {});
-    $('q').focus(); $('q').select(); if (u.foto && !fotolar[u.no]) goster();
+    if (u.foto && !fotolar[u.no] && sonuc[sira] === u) goster();
   }
   async function kalemIs(tur, k, m) {
     sonCizim = '';
@@ -185,6 +185,29 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     doldur('ted', 'Tüm tedarikçiler', tek('ted')); doldur('marka', 'Tüm markalar', tek('marka')); ara();
   }
 
+  /* OLCUM-BAS */
+  async function olc(k) {
+    var W = function (c) { return c.workbook.worksheets; }, no = String(Date.now() % 1e9), t0 = Date.now(), out = [];
+    mesgul = true;
+    var bak = async function (sn) { var t = Date.now(); while (Date.now() - t < sn * 1000) { await bekle(500); var r = await sureli(2500, async function (c) { var v = W(c).getItem(SAYFA).getRange('AA2:AB3'); v.load('values'); await c.sync(); return v.values; }).catch(function (e) { return [[e.message, ''], ['', '']]; }); out.r = r; if (String(r[0][1]).indexOf(no) === 0) return true; } return false; };
+    var d = new Date();
+    try {
+      await sureli(6000, async function (c) { W(c).getItem(SAYFA).getRange('AA2').values = [[['F', no, d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), 1849, ''].join('|')]]; await c.sync(); });
+      if (await bak(3)) { durum('OLCUM ' + k + ': kendiliginden uyandi ' + (Date.now() - t0), 'iyi'); return; }
+      var t1 = Date.now();
+      await sureli(6000, async function (c) {
+        if (k === 1) W(c).getItem('Panel').getRange('B2').select();
+        if (k === 2) { W(c).getItem('Ayarlar').activate(); await c.sync(); W(c).getItem('Panel').activate(); }
+        if (k === 3) c.workbook.application.calculate('Full');
+        if (k === 4) { var x = W(c).getItem(SAYFA).getRange('AA2'); x.load('values'); await c.sync(); x.values = x.values; }
+        if (k === 5) { var y = W(c).add('zz_olcum'); await c.sync(); y.delete(); }
+        if (k === 6) { W(c).getItem(SAYFA).visibility = 'Visible'; await c.sync(); W(c).getItem(SAYFA).visibility = 'Hidden'; }
+        await c.sync();
+      });
+      durum('OLCUM ' + k + ': ' + (await bak(4) ? 'UYANDI ' + (Date.now() - t1) : 'uyanmadi') + ' | ' + JSON.stringify(out.r), 'iyi');
+    } catch (e) { durum('OLCUM ' + k + ' hata ' + e.message, 'kotu'); } finally { mesgul = false; }
+  }
+  /* OLCUM-SON */
   Office.onReady(function (i) {
     if (!i || i.host !== Office.HostType.Excel) { $('kapali').hidden = false; return; }
     $('ekran').hidden = false;
@@ -192,7 +215,7 @@ document.body.innerHTML = "\n<div id=\"ekran\" hidden>\n  <header>\n    <input i
     $('q').onkeydown = function (e) {
       if (e.key === 'Escape') e.stopPropagation();
       if (e.key === 'ArrowDown') { e.preventDefault(); sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (/^olcum \d$/.test($('q').value)) { olc(Number($('q').value.slice(6))); return; } ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
     };
     secili($('mik')); $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } };
     // boş yere tıklamak yazı kutusundan çıkarmaz (çıkarsa tuşlar Excel sayfasına gider)
