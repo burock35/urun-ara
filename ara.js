@@ -68,7 +68,7 @@
       var r = satirlar[i], s = String(r[0] || ''); if (!s) continue;
       var meta = String(r[4] || '').split('|'), p = s.split(AYRAC), hep = s + ' ' + r[1] + ' ' + r[2] + ' ' + (meta[4] || '').trim();
       var a = ' ' + hazir(hep) + ' ';
-      l.push({ satir: s, ad: p[0], fiyat: p[1] || '', ted: (p[2] || '').split(' ')[0], marka: String(r[1] || '').trim(), stok: (meta[3] || '').trim(), stokVar: stokVar(p[2] || '', meta[3]), ara: a + es(a) + ' ', komp: komp(hep) });
+      l.push({ satir: s, ad: p[0], fiyat: p[1] || '', ted: (p[2] || '').split(' ')[0], marka: String(r[1] || '').trim(), no: r[3], pm: Number(meta[0]) || 0, ab: (meta[1] || '').trim(), uyari: (meta[2] || '').trim(), model: (meta[4] || '').trim(), foto: (meta[5] || '').trim() !== '0', stok: (meta[3] || '').trim(), stokVar: stokVar(p[2] || '', meta[3]), ara: a + es(a) + ' ', komp: komp(hep) });
     }
     return l;
   }
