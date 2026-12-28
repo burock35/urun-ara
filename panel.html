@@ -40,6 +40,7 @@ select,.kutu { background:#fff; color:#0b1a23; border:1px solid var(--cizgi); bo
 #foto img { max-width:100%; max-height:100%; }
 #uFiyat { font-size:22px; font-weight:700; color:var(--yesil); }
 #uAd { font-weight:600; max-height:72px; overflow-y:auto; }
+#uOz { grid-column:1/-1; font-size:12px; line-height:1.45; color:#d5e2ea; } #uOz:empty { display:none; }
 #uAlt { color:var(--soluk); font-size:12px; } #uAlt b { color:#ffcc5c; font-weight:600; }
 .is { grid-column:1/-1; display:flex; gap:8px; align-items:center; margin-top:4px; }
 .is .kutu { width:72px; text-align:right; }
@@ -68,7 +69,7 @@ select,.kutu { background:#fff; color:#0b1a23; border:1px solid var(--cizgi); bo
     <input id="q" type="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Ürün, marka ya da model yaz" aria-label="Ürün ara">
     <select id="marka" aria-label="Marka"><option value="">Tüm markalar</option></select>
     <select id="ted" aria-label="Tedarikçi"><option value="">Tüm tedarikçiler</option></select>
-    <label><input type="checkbox" id="stok" checked> Yalnız stokta</label>
+    <select id="stok" aria-label="Stok"><option value="var">Stokta olan</option><option value="izmir">İzmir + Ergen</option><option value="">Stoksuzlar da</option></select>
     <div id="durum" role="status">Ürün listesi okunuyor…</div>
   </header>
   <div id="sol"><ul id="liste"></ul></div>
@@ -78,6 +79,7 @@ select,.kutu { background:#fff; color:#0b1a23; border:1px solid var(--cizgi); bo
       <div id="uFiyat"></div>
       <div id="uAd">Soldan bir ürün seç.</div>
       <div id="uAlt"></div>
+      <div id="uOz"></div>
       <div class="is">
         <label>Miktar <input id="mik" class="kutu" inputmode="decimal" value="1"></label>
         <button id="ekle" disabled>Teklife Ekle</button>

@@ -29,7 +29,7 @@
   }
   function ara() {
     var t = performance.now(), l = $('marka').value ? liste.filter(function (u) { return u.marka === $('marka').value; }) : liste;
-    var r = NilsisAra.bul(l, $('q').value, { stok: $('stok').checked, ted: $('ted').value });
+    var r = NilsisAra.bul(l, $('q').value, { stok: $('stok').value, ted: $('ted').value });
     sonuc = r.liste; sira = 0; ciz();
     durum(sonuc.length + ' ürün' + (r.gizli ? ', ' + r.gizli + ' stoksuz gizli' : '') + (sonuc.length > EN ? ' (ilk ' + EN + ')' : '') + (r.not ? ' · ' + r.not : '') + ' · ' + Math.max(1, Math.round(performance.now() - t)) + ' ms');
   }
@@ -44,6 +44,7 @@
       if (u.pm > 1 && u.ab) { a.appendChild(el('br')); a.appendChild(el('b', '', u.pm + ' ' + u.ab + ' kutu fiyatıdır.')); }
       if (u.uyari) { a.appendChild(el('br')); a.appendChild(el('b', '', u.uyari)); }
     }
+    $('uOz').textContent = u ? NilsisAra.ozellik(u) : '';
     clearTimeout(fotoZ); var f = $('foto');
     if (!u || !u.foto) { f.textContent = u ? 'Bu ürünün fotoğrafı yok' : 'Fotoğraf'; return; }
     if (fotolar[u.no]) { resim(fotolar[u.no]); return; }
@@ -143,7 +144,8 @@
     var yeni = await sureli(20000, async function (c) {
       var w = c.workbook.worksheets.getItemOrNullObject('Ayarlar');
       await c.sync(); if (w.isNullObject) throw new Error('Bu dosya NİLSİS teklif dosyası değil.');
-      var b = w.getRange('AG97:AG98'); b.load('values'); await c.sync();
+      var b = w.getRange('AG97:AG98'), y = w.getRange('AH98'); b.load('values'); y.load('values'); await c.sync();
+      var z = 1 + (Number(y.values[0][0]) || 0) * 0.08; document.body.style.zoom = z; $('ekran').style.height = (100 / z) + 'vh';   // A+ / A-
       var d = String(b.values[0][0]), n = Number(b.values[1][0]) || 0; if (!n) throw new Error('Ürün listesi boş.');
       if (d === damga && liste.length) return false;
       var v = w.getRange('AF131:AJ' + (130 + n)); v.load('values'); await c.sync();
@@ -159,8 +161,9 @@
     $('ekran').hidden = false;
     ['stok', 'ted', 'marka'].forEach(function (k) { $(k).onchange = ara; }); $('q').oninput = ara;
     $('q').onkeydown = function (e) {
+      if (e.key === 'Escape') e.stopPropagation();
       if (e.key === 'ArrowDown') { e.preventDefault(); sec(sira + 1); } else if (e.key === 'ArrowUp') { e.preventDefault(); sec(sira - 1); }
-      else if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } else if (e.key === 'Escape') { $('q').value = ''; ara(); }
+      else if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } else if (e.key === 'Escape') { e.preventDefault(); $('q').value = ''; ara(); }
     };
     $('mik').onfocus = function () { this.select(); }; $('mik').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); ekle('E'); } };
     $('ekle').onclick = function () { ekle('E'); }; $('bol').onclick = function () { ekle('B'); };
